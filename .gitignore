@@ -1,0 +1,10 @@
+# 開発ドキュメント
+DEVELOPER.md
+
+# Python
+__pycache__/
+*.pyc
+.env
+
+# Claude Code
+.claude/
