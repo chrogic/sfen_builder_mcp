@@ -5,6 +5,8 @@ import logging
 import traceback
 from typing import Any, Dict, Optional
 
+from sfen_builder_mcp import __version__
+
 # Add the sibling sfen_builder package to sys.path before importing tool
 _SFEN_BUILDER_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "sfen_builder")
@@ -37,7 +39,7 @@ class MCPServer:
             "protocolVersion": "2024-11-05",
             "serverInfo": {
                 "name": "sfen-builder-mcp-server",
-                "version": "1.1.0",
+                "version": __version__,
             },
             "capabilities": {"tools": {}},
         }

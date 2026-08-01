@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sfen-builder-mcp"
+dynamic = ["version"]
+description = "Expose sfen_builder as an MCP server for building and parsing SFEN positions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = [
+    "sfen-builder>=2.0.0,<3.0.0",
+]
+
+[project.urls]
+Repository = "https://github.com/chrogic/sfen_builder_mcp"
+
+[tool.setuptools.packages.find]
+include = ["sfen_builder_mcp*", "src*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "sfen_builder_mcp._version.__version__" }

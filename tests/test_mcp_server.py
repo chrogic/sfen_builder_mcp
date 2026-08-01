@@ -1,15 +1,22 @@
 import json
 import unittest
 
+from sfen_builder_mcp import __version__
 from src.main import MCPServer
 from src.tools.sfen_tool import MAX_RESPONSE_MESSAGES, process_tool
 
 
 class TestToolSchema(unittest.TestCase):
     def setUp(self):
-        server = MCPServer()
-        tool = server._handle_tools_list({})["tools"][0]
+        self.server = MCPServer()
+        tool = self.server._handle_tools_list({})["tools"][0]
         self.schema = tool["inputSchema"]
+
+    def test_package_and_server_versions_match_release(self):
+        initialize = self.server._handle_initialize({})
+
+        self.assertEqual(__version__, "2.0.0")
+        self.assertEqual(initialize["serverInfo"]["version"], __version__)
 
     def test_board_uses_a_plain_array_schema(self):
         board = self.schema["properties"]["board"]

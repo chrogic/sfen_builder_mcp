@@ -1,5 +1,7 @@
 # sfen_builder_mcp
 
+Current version: **2.0.0**
+
 ## Features
 
 - SFEN生成（`build`）: 駒配置・持ち駒・手番を渡すと SFEN 文字列を返す
@@ -151,10 +153,16 @@ SFEN 文字列を構造化データに分解します。
 
 ```
 sfen_builder_mcp/
+├── sfen_builder_mcp/
+│   ├── __init__.py      # パッケージ公開API
+│   └── _version.py      # バージョンの唯一の定義元
 ├── src/
 │   ├── main.py          # エントリーポイント (MCPサーバー本体)
 │   └── tools/
 │       └── sfen_tool.py # MCPツールアクション定義
+├── tests/
+│   └── test_mcp_server.py
+├── pyproject.toml
 └── README.md
 ```
 
