@@ -37,7 +37,7 @@ class MCPServer:
             "protocolVersion": "2024-11-05",
             "serverInfo": {
                 "name": "sfen-builder-mcp-server",
-                "version": "1.0.0",
+                "version": "1.1.0",
             },
             "capabilities": {"tools": {}},
         }
@@ -69,64 +69,68 @@ class MCPServer:
                                 ),
                             },
                             "board": {
-                                "oneOf": [
-                                    {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "object",
-                                            "properties": {
-                                                "piece": {
-                                                    "type": "string",
-                                                    "description": (
-                                                        "Piece name. Accepts canonical (K, R, B, G, S, N, L, P), "
-                                                        "English (king, rook, bishop, gold, silver, knight, lance, pawn), "
-                                                        "or Japanese (玉, 飛, 角, 金, 銀, 桂, 香, 歩). "
-                                                        "Prefix with '+' for promoted (e.g. '+R', '竜')."
-                                                    ),
-                                                },
-                                                "pos": {
-                                                    "description": (
-                                                        "Position on the board. "
-                                                        "Accepts '5a' (file+rank letter), '５一' (full-width), "
-                                                        "or [file, rank] array where file=1-9, rank=1-9."
-                                                    ),
-                                                    "oneOf": [
-                                                        {"type": "string"},
-                                                        {
-                                                            "type": "array",
-                                                            "items": {"type": "integer"},
-                                                            "minItems": 2,
-                                                            "maxItems": 2,
-                                                        },
-                                                    ],
-                                                },
-                                                "side": {
-                                                    "type": "string",
-                                                    "description": "Piece owner. 'sente'/'b'/'先手' or 'gote'/'w'/'後手'.",
-                                                },
-                                                "promoted": {
-                                                    "type": "boolean",
-                                                    "description": "Whether the piece is promoted. Default false.",
-                                                    "default": False,
-                                                },
-                                            },
-                                            "required": ["piece", "pos", "side"],
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "piece": {
+                                            "type": "string",
+                                            "enum": ["K", "R", "B", "G", "S", "N", "L", "P"],
+                                            "description": "Canonical piece name.",
                                         },
-                                        "description": "Array of piece entries describing the board position.",
+                                        "pos": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 9,
+                                            },
+                                            "minItems": 2,
+                                            "maxItems": 2,
+                                            "description": "Position as [file, rank], both in the range 1-9.",
+                                        },
+                                        "side": {
+                                            "type": "string",
+                                            "enum": ["sente", "gote"],
+                                            "description": "Piece owner.",
+                                        },
+                                        "promoted": {
+                                            "type": "boolean",
+                                            "description": "Whether the piece is promoted. Default false.",
+                                            "default": False,
+                                        },
                                     },
-                                    {
-                                        "type": "string",
-                                        "enum": ["initial"],
-                                        "description": "Use 'initial' for the standard starting position.",
-                                    },
-                                ],
-                                "description": "Board position. Required for action='build'.",
+                                    "required": ["piece", "pos", "side"],
+                                    "additionalProperties": False,
+                                },
+                                "description": (
+                                    "Board position for action='build'. Use the canonical array returned by "
+                                    "action='parse'. To build the standard starting position, omit board and "
+                                    "set preset='initial'."
+                                ),
+                            },
+                            "preset": {
+                                "type": "string",
+                                "enum": ["initial"],
+                                "description": (
+                                    "Build preset. For action='build', use preset='initial' instead of board "
+                                    "to generate the standard starting position."
+                                ),
                             },
                             "sente_hand": {
                                 "type": "object",
-                                "additionalProperties": {"type": "integer"},
+                                "properties": {
+                                    "R": {"type": "integer", "minimum": 1, "maximum": 2},
+                                    "B": {"type": "integer", "minimum": 1, "maximum": 2},
+                                    "G": {"type": "integer", "minimum": 1, "maximum": 4},
+                                    "S": {"type": "integer", "minimum": 1, "maximum": 4},
+                                    "N": {"type": "integer", "minimum": 1, "maximum": 4},
+                                    "L": {"type": "integer", "minimum": 1, "maximum": 4},
+                                    "P": {"type": "integer", "minimum": 1, "maximum": 18},
+                                },
+                                "additionalProperties": False,
                                 "description": (
-                                    "Pieces sente holds in hand. Keys are piece names (K/R/B/G/S/N/L/P), "
+                                    "Pieces sente holds in hand. Keys are canonical piece names (R/B/G/S/N/L/P), "
                                     "values are counts. Gote's hand is computed automatically. "
                                     "Optional for action='build'."
                                 ),
@@ -144,6 +148,15 @@ class MCPServer:
                                     "Set false for dual-king positions. Default true."
                                 ),
                                 "default": True,
+                            },
+                            "move_number": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": (
+                                    "SFEN move number for action='build'. Default 1. "
+                                    "Pass through the value returned by action='parse' when rebuilding."
+                                ),
+                                "default": 1,
                             },
                             "sfen": {
                                 "type": "string",
@@ -167,13 +180,23 @@ class MCPServer:
                 raise ValueError("Missing required parameter: 'action'")
 
             board = args.get("board")
+            preset = args.get("preset")
             sente_hand = args.get("sente_hand")
             turn = args.get("turn", "sente")
             tsume = args.get("tsume", True)
+            move_number = args.get("move_number", 1)
             sfen = args.get("sfen")
 
-            if action == "build" and board is None:
-                raise ValueError("Missing required parameter: 'board' for 'build' action")
+            if action == "build" and board is None and preset is None:
+                raise ValueError(
+                    "Missing required parameter: provide 'board' or preset='initial' for 'build' action"
+                )
+            if action == "build" and board is not None and preset is not None:
+                raise ValueError("Provide only one of 'board' or 'preset' for 'build' action")
+            if preset is not None:
+                if action != "build" or preset != "initial":
+                    raise ValueError("'preset' is only supported as preset='initial' for 'build' action")
+                board = preset
             if action == "parse" and not sfen:
                 raise ValueError("Missing required parameter: 'sfen' for 'parse' action")
 
@@ -184,6 +207,7 @@ class MCPServer:
                     sente_hand=sente_hand,
                     turn=turn,
                     tsume=tsume,
+                    move_number=move_number,
                     sfen=sfen,
                 )
             except (ValueError, TypeError) as e:

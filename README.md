@@ -1,7 +1,5 @@
 # sfen_builder_mcp
 
-将棋SFEN文字列の生成・解析ツール `sfen_builder` を、LLM エージェントから直接呼べる MCP サーバーとして公開するブリッジプロジェクトです。
-
 ## Features
 
 - SFEN生成（`build`）: 駒配置・持ち駒・手番を渡すと SFEN 文字列を返す
@@ -70,19 +68,34 @@ python -m src.main
 
 | パラメータ | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `board` | array \| `"initial"` | ✓ | 駒配置の配列、または `"initial"`（初期配置） |
+| `board` | array | ※ | 駒配置の配列。`parse` が返す正規化形式をそのまま利用可能 |
+| `preset` | `"initial"` | ※ | 初期配置を生成する場合に `board` の代わりに指定 |
 | `sente_hand` | object | - | 先手の持ち駒。`{"P": 2, "G": 1}` 形式 |
 | `turn` | `"sente"` \| `"gote"` | - | 手番。デフォルト `"sente"` |
 | `tsume` | boolean | - | 詰将棋モード（先手玉不在を許容）。デフォルト `true` |
+| `move_number` | integer | - | SFENの手数。1以上、デフォルト `1` |
+
+※ `build` では `board` または `preset` のどちらか一方が必須です。
 
 `board` 配列の各エントリ（`piece` / `pos` / `side` は必須）:
 
 | フィールド | 受け付ける形式 |
 |---|---|
-| `piece` | `K`/`R`/`B`/`G`/`S`/`N`/`L`/`P`、英語名（king など）、日本語名（玉 など）。成駒は `+R` や `竜` など |
-| `pos` | `"5a"`、`"５一"`、または `[file, rank]` 配列（file/rank は 1〜9） |
-| `side` | `"sente"`/`"b"`/`"先手"` または `"gote"`/`"w"`/`"後手"` |
+| `piece` | `K`/`R`/`B`/`G`/`S`/`N`/`L`/`P` |
+| `pos` | `[file, rank]` 配列（file/rank は 1〜9） |
+| `side` | `"sente"` または `"gote"` |
 | `promoted` | boolean（省略可、デフォルト `false`） |
+
+MCPスキーマはクライアント間の互換性を優先して上記の正規化形式に限定しています。従来の英語名・日本語名・文字列座標や `board: "initial"` も実行時の後方互換として引き続き受け付けます。
+
+初期配置は次のように生成できます。
+
+```json
+{
+  "action": "build",
+  "preset": "initial"
+}
+```
 
 成功レスポンス:
 ```json
@@ -91,9 +104,19 @@ python -m src.main
   "sfen": "3gkg3/9/9/9/4+R4/9/9/9/9 b G2r1b3g2s4n4l18p 1",
   "gote_hand": {},
   "sente_hand_used": {"G": 1},
-  "validation": {"ok": true, "errors": [], "warnings": []}
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "warning_count": 0,
+    "warnings_truncated": false
+  }
 }
 ```
+
+`board` がJSONエンコード済み文字列として渡された場合は、互換処理として配列へデコードし、`validation.warnings` で通知します。不正な型は1件の簡潔な `INVALID_ARGUMENT` として返します。バリデーションエラーと警告はそれぞれ先頭10件までを返し、総数と省略有無を `error_count` / `errors_truncated`、`warning_count` / `warnings_truncated` で示します。
+
+`parse` した局面を再構築する場合は、返された `move_number` も `build` へそのまま渡してください。
 
 ### action: `parse`
 
@@ -117,9 +140,12 @@ SFEN 文字列を構造化データに分解します。
   ],
   "sente_hand": {"S": 2, "N": 1},
   "gote_hand": {"R": 2, "B": 1, "G": 4, "S": 2, "N": 2, "L": 4, "P": 18},
-  "turn": "sente"
+  "turn": "sente",
+  "move_number": 1
 }
 ```
+
+解析エラー時も、安全に解析できた `board`、両者の持駒、`turn`、`move_number` をエラー情報とともに返します。不正な手数の場合は `move_number: 0` です。
 
 ## Project Structure
 
