@@ -47,6 +47,34 @@ python -m src.main
 }
 ```
 
+### Codex Desktop への登録例
+
+`run_server.bat` の絶対パスを Codex の `config.toml` に登録します。
+
+```toml
+[mcp_servers.sfen_builder]
+command = 'cmd.exe'
+args = ['/c', 'C:\path\to\sfen_builder_mcp\run_server.bat']
+```
+
+#### 開発者環境での動作確認
+
+2026-08-04 に、以下の環境で Codex に公開されたネイティブ MCP ツールとして登録・実行できることを確認しました。シェルからの JSON-RPC 呼び出しではなく、Codex のツール呼び出し機能を使用しています。
+
+- OS: Windows
+- Codex Desktop: 26.727.6591.0
+- sfen_builder_mcp: v2.0.0
+- sfen_builder: v2.0.0
+- Codex 上のツール識別名: `mcp__sfen_builder__sfen_builder`
+
+確認結果:
+
+- `build` に `preset: "initial"` と `move_number: 42` を渡し、`status: "success"` を確認
+- 生成された SFEN: `lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 42`
+- 生成した SFEN の `parse` が成功し、盤上40枚、両者の持ち駒なし、先手番、手数42、`board[].pos` が `[file, rank]` 配列であることを確認
+- `parse` の戻り値を `tsume: false` で再度 `build` し、元の SFEN と完全一致することを確認
+- 上記確認における警告・エラーなし
+
 ## Tool: `sfen_builder`
 
 ### action: `build`
